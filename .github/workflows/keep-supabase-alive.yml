@@ -1,0 +1,44 @@
+name: Keep Supabase awake
+
+# Supabase pauses free-tier projects after roughly 7 days with no activity.
+# Pausing is free to undo and no data is lost, but the first request after a
+# pause can hang for up to a minute while the project boots. This job pings
+# the project once a day so that never happens.
+#
+# The URL below is public information. The key is NOT - it lives in a
+# repository secret, because Actions logs are readable by anyone with repo access.
+
+on:
+  schedule:
+    # 06:17 UTC daily. Deliberately not on the hour: GitHub's scheduler is
+    # busiest then and queued jobs can be delayed by many minutes.
+    - cron: '17 6 * * *'
+  # Lets you run it by hand from the Actions tab to test it.
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase health endpoint
+        env:
+          SUPABASE_URL: https://mgmvtohwceuyigtgtacp.supabase.co
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::The SUPABASE_ANON_KEY secret is not set. Add it under Settings -> Secrets and variables -> Actions -> New repository secret."
+            exit 1
+          fi
+
+          status=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/auth/v1/health")
+
+          echo "Supabase responded with HTTP $status"
+
+          if [ "$status" != "200" ]; then
+            echo "::error::Expected HTTP 200 but got $status. The project may be paused, or the key may be wrong."
+            exit 1
+          fi
+
+          echo "Supabase is awake."
