@@ -1,0 +1,62 @@
+name: Deploy to Cloudflare
+
+# Rebuilds and redeploys the live site whenever main changes, so the published
+# app never falls behind the code in this repository.
+#
+# Requires two repository secrets (Settings -> Secrets and variables -> Actions):
+#   SUPABASE_ANON_KEY       the public Supabase key (also used by the keep-alive job)
+#   CLOUDFLARE_API_TOKEN    a token with the "Edit Cloudflare Workers" permission
+
+on:
+  push:
+    branches: [main]
+  # Lets you redeploy by hand from the Actions tab without pushing a commit.
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Fail loudly rather than silently deploying an app with no database
+      # connection. A missing key produces a build that looks fine but is broken.
+      - name: Check the required secrets are present
+        env:
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Repository secret SUPABASE_ANON_KEY is missing."
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Repository secret CLOUDFLARE_API_TOKEN is missing."
+            exit 1
+          fi
+
+      # Vite inlines VITE_* values at build time, so they must exist in this
+      # environment - not just in Cloudflare's dashboard.
+      - name: Build
+        env:
+          VITE_SUPABASE_URL: https://mgmvtohwceuyigtgtacp.supabase.co
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: npm run build
+
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # Account IDs are identifiers, not secrets, so this is safe in plain text.
+          accountId: 239d98d198838f84f551cf2ffe61f617
+          command: deploy
