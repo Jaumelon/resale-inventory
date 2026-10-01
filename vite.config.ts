@@ -28,6 +28,22 @@ export default defineConfig({
           },
         ],
       },
+      workbox: {
+        // Deliberately do NOT precache index.html, and install no navigation
+        // fallback.
+        //
+        // The HTML shell changes on every deploy and points at freshly hashed
+        // JS and CSS files. If it gets precached, the service worker keeps
+        // serving the OLD shell after a deploy, pinning the app to an old build
+        // until the worker happens to refresh itself. That is exactly the "my
+        // phone is still showing yesterday's version" trap.
+        //
+        // This app is online-only, so fetching the shell from the network every
+        // time is the right trade: deploys appear immediately.
+        globPatterns: ['**/*.{js,css,svg}'],
+        navigateFallback: null,
+        cleanupOutdatedCaches: true,
+      },
     }),
   ],
 })
