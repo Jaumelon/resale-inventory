@@ -1,0 +1,536 @@
+/* ==========================================================================
+   Resale Inventory - base styles
+
+   Mobile-first: designed on an iPhone, then relaxed for wider screens.
+   Colours are defined once as custom properties and re-declared for dark
+   mode, so adding a theme toggle later is a one-line change.
+   ========================================================================== */
+
+:root {
+  --bg: #f4f5f7;
+  --topbar-bg: rgba(255, 255, 255, 0.85);
+  --surface: #ffffff;
+  --surface-muted: #eceef2;
+
+  --text: #15171c;
+  --text-muted: #6b7280;
+  --text-faint: #9aa1ae;
+
+  --border: #e3e5ea;
+
+  --accent: #4f46e5;
+  --accent-contrast: #ffffff;
+  --accent-soft: #eeefff;
+
+  --radius-lg: 16px;
+  --radius-md: 12px;
+
+  --shadow-sm: 0 1px 2px rgba(16, 18, 24, 0.06);
+  --shadow-md: 0 8px 20px rgba(16, 18, 24, 0.09);
+
+  --topbar-h: 58px;
+
+  color-scheme: light;
+
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115;
+    --topbar-bg: rgba(23, 26, 33, 0.85);
+    --surface: #171a21;
+    --surface-muted: #1f232c;
+
+    --text: #eef0f4;
+    --text-muted: #9aa1ae;
+    --text-faint: #6f7784;
+
+    --border: #262b35;
+
+    --accent: #8b83ff;
+    --accent-contrast: #14161a;
+    --accent-soft: #211f3d;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.5);
+
+    color-scheme: dark;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+  /* Stops iOS rubber-banding the page behind the sticky header. */
+  overscroll-behavior-y: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+}
+
+/* --------------------------------------------------------------------------
+   Shell
+   -------------------------------------------------------------------------- */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding-top: env(safe-area-inset-top);
+  background: var(--topbar-bg);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: var(--topbar-h);
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.brand__mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #6366f1, #a855f7);
+  box-shadow: var(--shadow-sm);
+}
+
+.brand__text {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.nav {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+
+.nav__link {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--text-muted);
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.nav__link:hover {
+  color: var(--text);
+}
+
+.nav__link.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.setup-banner {
+  padding: 10px 16px;
+  background: #fff7e0;
+  color: #7a5a00;
+  border-bottom: 1px solid #f0e0ac;
+  font-size: 13.5px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.setup-banner code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.07);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.93em;
+}
+
+@media (prefers-color-scheme: dark) {
+  .setup-banner {
+    background: #2a2416;
+    color: #f0d48a;
+    border-bottom-color: #453c22;
+  }
+
+  .setup-banner code {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
+
+.content {
+  flex: 1;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px 16px calc(40px + env(safe-area-inset-bottom));
+}
+
+/* --------------------------------------------------------------------------
+   Page furniture
+   -------------------------------------------------------------------------- */
+
+.page__head {
+  margin-bottom: 14px;
+}
+
+.page__title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+
+.page__subtitle {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.notice {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.backlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.backlink:hover {
+  color: var(--text);
+}
+
+/* --------------------------------------------------------------------------
+   Inventory grid
+
+   A plain responsive grid for now. Phase 1 swaps this for a virtualized
+   grid (TanStack Virtual is already installed) so that 2,000 items scroll
+   smoothly by mounting only the cards actually on screen.
+   -------------------------------------------------------------------------- */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+}
+
+@media (min-width: 700px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 18px;
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.card__photo {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+}
+
+.card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+}
+
+.card__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 550;
+  line-height: 1.35;
+}
+
+.card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.card__price {
+  font-weight: 650;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   Placeholder photo swatches
+   Stand in for real images until Phase 1 adds uploads.
+   -------------------------------------------------------------------------- */
+
+.photo-tone-1 { background: linear-gradient(150deg, #c7d2fe, #a5b4fc); }
+.photo-tone-2 { background: linear-gradient(150deg, #fecdd3, #fda4af); }
+.photo-tone-3 { background: linear-gradient(150deg, #bbf7d0, #86efac); }
+.photo-tone-4 { background: linear-gradient(150deg, #fde68a, #fcd34d); }
+.photo-tone-5 { background: linear-gradient(150deg, #bae6fd, #7dd3fc); }
+.photo-tone-6 { background: linear-gradient(150deg, #e9d5ff, #d8b4fe); }
+.photo-tone-7 { background: linear-gradient(150deg, #fed7aa, #fdba74); }
+.photo-tone-8 { background: linear-gradient(150deg, #99f6e4, #5eead4); }
+
+/* --------------------------------------------------------------------------
+   Item detail
+   -------------------------------------------------------------------------- */
+
+.detail {
+  display: grid;
+  gap: 22px;
+}
+
+@media (min-width: 820px) {
+  .detail {
+    grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+  }
+}
+
+.detail__photo {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.detail__eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.detail__title {
+  margin: 0 0 18px;
+  font-size: 24px;
+  font-weight: 680;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.priceblock {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.priceblock__item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.priceblock__label {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.priceblock__value {
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.priceblock__value--empty {
+  color: var(--text-faint);
+}
+
+.fields {
+  margin: 0 0 24px;
+  border-top: 1px solid var(--border);
+}
+
+.fields__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.fields__row dt {
+  color: var(--text-muted);
+}
+
+.fields__row dd {
+  margin: 0;
+  font-weight: 550;
+  text-align: right;
+}
+
+.fields__row dd.is-empty {
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+.button {
+  padding: 11px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button--primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--accent-contrast);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.actions__hint {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--text-faint);
+}
+
+/* --------------------------------------------------------------------------
+   Empty states
+   -------------------------------------------------------------------------- */
+
+.empty {
+  margin-top: 28px;
+  padding: 48px 24px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.empty__art {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+  border-radius: 16px;
+  background: var(--surface-muted);
+}
+
+.empty__title {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.empty__text {
+  max-width: 42ch;
+  margin: 0 auto;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

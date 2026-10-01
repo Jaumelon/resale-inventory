@@ -1,0 +1,45 @@
+import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
+
+import { AppLayout } from './components/AppLayout'
+import { InventoryPage } from './features/inventory/InventoryPage'
+import { ItemDetailPage } from './features/inventory/ItemDetailPage'
+import { SoldPage } from './features/sales/SoldPage'
+
+/**
+ * Routing, defined in code rather than by file convention.
+ *
+ * Code-based routes avoid a code-generation step, so there is no hidden
+ * `routeTree.gen.ts` that has to be rebuilt before the app will compile.
+ */
+
+const rootRoute = createRootRoute({ component: AppLayout })
+
+const inventoryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  component: InventoryPage,
+})
+
+const itemDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/items/$itemId',
+  component: ItemDetailPage,
+})
+
+const soldRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sold',
+  component: SoldPage,
+})
+
+const routeTree = rootRoute.addChildren([inventoryRoute, itemDetailRoute, soldRoute])
+
+export const router = createRouter({ routeTree })
+
+// Teaches TypeScript the shape of our routes, so `to="/sold"` is checked and
+// typos like `to="/soldd"` are caught at build time instead of at runtime.
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router
+  }
+}
