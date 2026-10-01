@@ -1,0 +1,17 @@
+{
+  // Cloudflare Worker configuration.
+  //
+  // This project is a *static asset* Worker: there is no server code, it just
+  // serves the files Vite produces in ./dist. Without this file Cloudflare has
+  // no idea where the built site lives, and the deploy step fails.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "resale-inventory",
+  "compatibility_date": "2025-01-01",
+  "assets": {
+    "directory": "./dist",
+    // Serves index.html for any path that is not a real file, so client-side
+    // routes like /items/demo-1 survive a hard refresh or a deep link.
+    // This is the Workers equivalent of an SPA fallback.
+    "not_found_handling": "single-page-application"
+  }
+}
