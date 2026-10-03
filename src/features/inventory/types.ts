@@ -7,7 +7,13 @@ export type ItemImage = {
   position: number
 }
 
-/** A row from the `items` table, with its photos when they were requested. */
+/** The record of an item being sold. */
+export type Sale = {
+  sale_price: number
+  sale_date: string
+}
+
+/** A row from the `items` table, with related rows when they were requested. */
 export type Item = {
   id: string
   title: string
@@ -23,6 +29,14 @@ export type Item = {
   created_at: string
   updated_at: string
   item_images?: ItemImage[]
+  /**
+   * The sale, once the item has been sold.
+   *
+   * Typed loosely on purpose: PostgREST returns an object for a to-one embed
+   * but an array for a to-many one, and which it picks depends on how it reads
+   * the foreign key. `saleOf()` in api.ts normalises both.
+   */
+  sales?: Sale | Sale[] | null
 }
 
 /**

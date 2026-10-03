@@ -518,6 +518,122 @@ button {
   gap: 10px;
 }
 
+/* --------------------------------------------------------------------------
+   Sold section
+   -------------------------------------------------------------------------- */
+
+.totals {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.totals__item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.totals__label {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.totals__value {
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.totals__value--negative {
+  color: #8a1f1f;
+}
+
+@media (prefers-color-scheme: dark) {
+  .totals__value--negative {
+    color: #f3a4a4;
+  }
+}
+
+.totals__note {
+  margin: 16px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-faint);
+}
+
+.sold-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sold-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.sold-row__link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sold-row__thumb {
+  flex-shrink: 0;
+  display: block;
+  width: 48px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+
+.sold-row__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sold-row__title {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sold-row__meta {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sold-row__undo {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
 .button {
   padding: 11px 18px;
   border: 1px solid var(--border);

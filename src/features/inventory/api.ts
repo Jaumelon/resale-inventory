@@ -1,19 +1,33 @@
 import type { ProcessedImage } from '../../lib/image'
 import { supabase } from '../../lib/supabase'
 import { ITEM_IMAGE_BUCKET, newPhotoKey, uploadItemPhoto } from './storage'
-import type { Item, ItemDraft } from './types'
+import type { Item, ItemDraft, Sale } from './types'
 
 /**
- * Pulls an item's photos along with the item itself, so a grid of 20 cards
- * costs one request rather than 21.
+ * Pulls an item's photos and its sale along with the item itself, so a grid of
+ * 20 cards costs one request rather than 21.
  */
-const ITEM_SELECT = '*, item_images(storage_path, thumbnail_path, position)'
+const ITEM_SELECT =
+  '*, item_images(storage_path, thumbnail_path, position), sales(sale_price, sale_date)'
 
-/** Every item, newest first. */
+/** Items still in stock, newest first. */
 export async function fetchItems(): Promise<Item[]> {
   const { data, error } = await supabase
     .from('items')
     .select(ITEM_SELECT)
+    .eq('status', 'in_stock')
+    .order('created_at', { ascending: false })
+
+  if (error) throw error
+  return (data ?? []) as Item[]
+}
+
+/** Items already sold, most recently logged first. */
+export async function fetchSoldItems(): Promise<Item[]> {
+  const { data, error } = await supabase
+    .from('items')
+    .select(ITEM_SELECT)
+    .eq('status', 'sold')
     .order('created_at', { ascending: false })
 
   if (error) throw error
@@ -117,7 +131,7 @@ export async function replaceItemPhoto(itemId: string, image: ProcessedImage): P
  * is gone the item is gone, which is what the user asked for. If the file
  * cleanup then fails, the result is a stray object costing a few kilobytes that
  * nobody will ever see - far better than an item the user cannot get rid of.
- * The `item_images` rows disappear on their own via `on delete cascade`.
+ * Photo and sale rows disappear on their own via `on delete cascade`.
  */
 export async function deleteItem(id: string): Promise<void> {
   const { data: images, error: readError } = await supabase
@@ -145,6 +159,52 @@ export async function deleteItem(id: string): Promise<void> {
 }
 
 /**
+ * Records a sale and marks the item as sold.
+ *
+ * The item is flagged as well as gaining a sale row, so the grid can filter on
+ * a single indexed column rather than joining.
+ */
+export async function sellItem(
+  itemId: string,
+  salePrice: number,
+  saleDate: string,
+): Promise<void> {
+  const { error: saleError } = await supabase
+    .from('sales')
+    .upsert(
+      { item_id: itemId, sale_price: salePrice, sale_date: saleDate },
+      { onConflict: 'item_id' },
+    )
+
+  if (saleError) throw saleError
+
+  const { error: itemError } = await supabase
+    .from('items')
+    .update({ status: 'sold' })
+    .eq('id', itemId)
+
+  if (itemError) throw itemError
+}
+
+/**
+ * Puts an item back into stock and removes its sale.
+ *
+ * Exists so that mis-tapping "sold" is recoverable. Marking something sold by
+ * accident should never be a dead end.
+ */
+export async function unsellItem(itemId: string): Promise<void> {
+  const { error: itemError } = await supabase
+    .from('items')
+    .update({ status: 'in_stock' })
+    .eq('id', itemId)
+
+  if (itemError) throw itemError
+
+  const { error: saleError } = await supabase.from('sales').delete().eq('item_id', itemId)
+  if (saleError) throw saleError
+}
+
+/**
  * The path to use for an item's photo.
  *
  * Falls back to the full-size image when no thumbnail was stored, so an item
@@ -158,12 +218,26 @@ export function primaryImagePath(item: Item, variant: 'thumb' | 'full'): string 
   return variant === 'full' ? image.storage_path : (image.thumbnail_path ?? image.storage_path)
 }
 
+/** The sale for an item, if it has one, whatever shape PostgREST returned. */
+export function saleOf(item: Item): Sale | null {
+  const raw = item.sales
+  if (!raw) return null
+  return Array.isArray(raw) ? (raw[0] ?? null) : raw
+}
+
+/** What the item actually made: sale price minus what it cost. */
+export function profitOf(item: Item): number | null {
+  const sale = saleOf(item)
+  if (!sale || item.cost === null) return null
+  return sale.sale_price - item.cost
+}
+
 /**
  * The distinct categories already in use, for the autocomplete list.
  *
  * Deduplicated case-insensitively but keeping the first spelling seen, so
  * "Shoes" and "shoes" produce one suggestion rather than two - which matters
- * because the future stats group by category.
+ * because the stats group by category.
  */
 export async function fetchCategories(): Promise<string[]> {
   const { data, error } = await supabase
