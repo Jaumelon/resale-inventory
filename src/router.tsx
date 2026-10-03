@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
 
 import { AppLayout } from './components/AppLayout'
+import { AddItemPage } from './features/inventory/AddItemPage'
 import { InventoryPage } from './features/inventory/InventoryPage'
 import { ItemDetailPage } from './features/inventory/ItemDetailPage'
 import { SoldPage } from './features/sales/SoldPage'
@@ -26,13 +27,26 @@ const itemDetailRoute = createRoute({
   component: ItemDetailPage,
 })
 
+// `/add` rather than `/items/new`, so a static path can never be mistaken for an
+// item id by the dynamic route above.
+const addItemRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/add',
+  component: AddItemPage,
+})
+
 const soldRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/sold',
   component: SoldPage,
 })
 
-const routeTree = rootRoute.addChildren([inventoryRoute, itemDetailRoute, soldRoute])
+const routeTree = rootRoute.addChildren([
+  inventoryRoute,
+  itemDetailRoute,
+  addItemRoute,
+  soldRoute,
+])
 
 export const router = createRouter({ routeTree })
 
