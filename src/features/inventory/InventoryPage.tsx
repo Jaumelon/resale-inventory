@@ -6,30 +6,40 @@ import { primaryImagePath } from './api'
 import { useItemImageUrls, useItems } from './queries'
 import type { Item } from './types'
 
+type SortOrder = 'newest' | 'oldest' | 'price-high' | 'price-low'
+
+const SORT_LABELS: Record<SortOrder, string> = {
+  newest: 'Newest first',
+  oldest: 'Longest in stock',
+  'price-high': 'Price: high to low',
+  'price-low': 'Price: low to high',
+}
+
 /**
  * The main grid of cards, backed by the real database.
  *
- * Search and filtering happen in the browser over the already-loaded items, so
- * results update as you type with no network round trip. If the inventory ever
- * grows past a few thousand items this moves to the server, at which point the
- * grid also becomes virtualized (TanStack Virtual is already installed).
+ * Search, filtering and sorting all happen in the browser over the
+ * already-loaded items, so results update as you type with no network round
+ * trip. If the inventory ever grows past a few thousand items this moves to the
+ * server, at which point the grid also becomes virtualized (TanStack Virtual is
+ * already installed).
  */
 export function InventoryPage() {
   const items = useItems()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
+  const [sort, setSort] = useState<SortOrder>('newest')
 
   // Signed links are fetched for everything loaded, not just what is visible,
   // so typing in the search box never triggers a new request.
   const imageUrls = useItemImageUrls(items.data, 'thumb')
 
   const allItems = useMemo(() => items.data ?? [], [items.data])
-
   const categories = useMemo(() => collectCategories(allItems), [allItems])
 
   const visible = useMemo(
-    () => filterItems(allItems, query, category),
-    [allItems, query, category],
+    () => sortItems(filterItems(allItems, query, category), sort),
+    [allItems, query, category, sort],
   )
 
   const hasItems = items.isSuccess && allItems.length > 0
@@ -44,7 +54,9 @@ export function InventoryPage() {
       <header className="page__head page__head--row">
         <div>
           <h1 className="page__title">Inventory</h1>
-          <p className="page__subtitle">{describeCount(items.data, visible.length, allItems.length)}</p>
+          <p className="page__subtitle">
+            {describeCount(items.data, visible.length, allItems.length)}
+          </p>
         </div>
         <Link to="/add" className="button button--primary">
           Add item
@@ -56,27 +68,42 @@ export function InventoryPage() {
           <input
             className="field__input filters__search"
             type="search"
-            placeholder="Search title, brand, size…"
+            placeholder="pink wool skirt, size M, Zara…"
             aria-label="Search your inventory"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
 
-          {categories.length > 0 && (
+          <div className="filters__row">
+            {categories.length > 0 && (
+              <select
+                className="field__input filters__select"
+                aria-label="Filter by category"
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+              >
+                <option value="">All categories</option>
+                {categories.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            )}
+
             <select
               className="field__input filters__select"
-              aria-label="Filter by category"
-              value={category}
-              onChange={(event) => setCategory(event.target.value)}
+              aria-label="Sort order"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as SortOrder)}
             >
-              <option value="">All categories</option>
-              {categories.map((value) => (
+              {(Object.keys(SORT_LABELS) as SortOrder[]).map((value) => (
                 <option key={value} value={value}>
-                  {value}
+                  {SORT_LABELS[value]}
                 </option>
               ))}
             </select>
-          )}
+          </div>
         </div>
       )}
 
@@ -111,7 +138,8 @@ export function InventoryPage() {
           <h2 className="empty__title">Nothing matches</h2>
           <p className="empty__text">
             No items match “{query.trim()}”
-            {category ? ` in ${category}` : ''}. Try another word, or clear the filters.
+            {category ? ` in ${category}` : ''}. Try fewer words, or clear the
+            filters.
           </p>
           <button type="button" className="button empty__action" onClick={clearFilters}>
             Clear filters
@@ -176,9 +204,16 @@ function collectCategories(items: Item[]): string[] {
   return [...seen.values()].sort((a, b) => a.localeCompare(b))
 }
 
+/**
+ * Every word in the query must appear somewhere, in any order.
+ *
+ * So "pink wool skirt" finds "Wool skirt, pink striped", which is how people
+ * actually search for clothes. Matching the query as one literal phrase - the
+ * obvious first implementation - would find nothing.
+ */
 function filterItems(items: Item[], query: string, category: string): Item[] {
-  const needle = query.trim().toLowerCase()
   const wantedCategory = category.trim().toLowerCase()
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
 
   return items.filter((item) => {
     if (
@@ -188,15 +223,40 @@ function filterItems(items: Item[], query: string, category: string): Item[] {
       return false
     }
 
-    if (needle === '') return true
+    if (tokens.length === 0) return true
 
-    const haystack = [item.title, item.description, item.brand, item.size, item.category]
+    const haystack = [item.title, item.brand, item.size, item.category, item.description]
       .filter((value): value is string => Boolean(value))
       .join(' ')
       .toLowerCase()
 
-    return haystack.includes(needle)
+    return tokens.every((token) => haystack.includes(token))
   })
+}
+
+function sortItems(items: Item[], order: SortOrder): Item[] {
+  const sorted = [...items]
+
+  switch (order) {
+    case 'oldest':
+      // Longest in stock first. Uses the purchase date, falling back to when
+      // the item was logged for anything entered without one.
+      return sorted.sort((a, b) => stockAgeKey(a).localeCompare(stockAgeKey(b)))
+    case 'price-high':
+      return sorted.sort((a, b) => (b.asking_price ?? -1) - (a.asking_price ?? -1))
+    case 'price-low':
+      return sorted.sort(
+        (a, b) => (a.asking_price ?? Number.MAX_SAFE_INTEGER) - (b.asking_price ?? Number.MAX_SAFE_INTEGER),
+      )
+    case 'newest':
+    default:
+      return sorted.sort((a, b) => b.created_at.localeCompare(a.created_at))
+  }
+}
+
+/** A sortable date for "how long has this been sitting here". */
+function stockAgeKey(item: Item): string {
+  return item.purchase_date ?? item.created_at.slice(0, 10)
 }
 
 function describeCount(

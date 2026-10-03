@@ -92,23 +92,29 @@ export function AddItemPage() {
       </header>
 
       <form className="form" onSubmit={handleSubmit}>
-        <div className="field">
-          <span className="field__label">Photo</span>
-          <PhotoPicker value={staged} onChange={setStaged} disabled={saving} />
-        </div>
-
+        {/* Title first: it is where the details actually live, so it should be
+            the first thing under the thumb. */}
         <label className="field">
           <span className="field__label">Title</span>
           <input
             className="field__input"
             type="text"
             name="title"
+            autoFocus
             required
-            placeholder="e.g. Levi's 501 straight jeans"
+            placeholder="e.g. Pink stripe wool skirt, M"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
+          <span className="field__hint">
+            Everything you would search for: colour, fabric, type, size.
+          </span>
         </label>
+
+        <div className="field">
+          <span className="field__label">Photo</span>
+          <PhotoPicker value={staged} onChange={setStaged} disabled={saving} />
+        </div>
 
         <div className="field">
           <span className="field__label">Category</span>

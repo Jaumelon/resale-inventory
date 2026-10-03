@@ -618,6 +618,12 @@ button {
   color: var(--text-muted);
 }
 
+.field__hint {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-faint);
+}
+
 .field__input {
   width: 100%;
   padding: 11px 12px;
@@ -1003,18 +1009,26 @@ label.button {
 
 .filters {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 10px;
   margin-bottom: 18px;
 }
 
+/* Search takes the full width on its own row; the two dropdowns share the row
+   below it, which works on a phone as well as a desktop. */
+.filters__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .filters__search {
-  flex: 1 1 220px;
+  width: 100%;
   min-width: 0;
 }
 
 .filters__select {
-  flex: 0 1 190px;
+  flex: 1 1 150px;
   min-width: 0;
 }
 
