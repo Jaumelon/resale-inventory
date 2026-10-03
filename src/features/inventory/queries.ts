@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
+import type { ProcessedImage } from '../../lib/image'
 import {
   createItem,
   fetchCategories,
   fetchItem,
   fetchItems,
   primaryImagePath,
+  replaceItemPhoto,
   saveItemImage,
 } from './api'
 import { signedImageUrls } from './storage'
@@ -55,6 +57,24 @@ export function useCreateItem() {
       // The new item changes the grid, and may introduce a new category.
       void queryClient.invalidateQueries({ queryKey: inventoryKeys.items })
       void queryClient.invalidateQueries({ queryKey: inventoryKeys.categories })
+    },
+  })
+}
+
+export type ReplacePhotoInput = {
+  itemId: string
+  image: ProcessedImage
+}
+
+/** Attaches a photo to an item that has none, or replaces the one it has. */
+export function useReplacePhoto() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ itemId, image }: ReplacePhotoInput) => replaceItemPhoto(itemId, image),
+    onSuccess: (_result, variables) => {
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.items })
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.item(variables.itemId) })
     },
   })
 }

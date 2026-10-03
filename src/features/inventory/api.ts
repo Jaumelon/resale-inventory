@@ -1,4 +1,6 @@
+import type { ProcessedImage } from '../../lib/image'
 import { supabase } from '../../lib/supabase'
+import { ITEM_IMAGE_BUCKET, newPhotoKey, uploadItemPhoto } from './storage'
 import type { Item, ItemDraft } from './types'
 
 /**
@@ -56,6 +58,56 @@ export async function saveItemImage(
   })
 
   if (error) throw error
+}
+
+/**
+ * Gives an item a photo, replacing whatever it had before.
+ *
+ * The new image is uploaded first and the old files deleted afterwards, so a
+ * failure part-way through can never leave the item with no photo at all.
+ */
+export async function replaceItemPhoto(itemId: string, image: ProcessedImage): Promise<void> {
+  const uploaded = await uploadItemPhoto(newPhotoKey(), image)
+
+  const { data: existing, error: readError } = await supabase
+    .from('item_images')
+    .select('id, storage_path, thumbnail_path')
+    .eq('item_id', itemId)
+
+  if (readError) throw readError
+
+  const { error: insertError } = await supabase.from('item_images').insert({
+    item_id: itemId,
+    storage_path: uploaded.fullPath,
+    thumbnail_path: uploaded.thumbPath,
+    position: 0,
+  })
+
+  if (insertError) throw insertError
+
+  const previous = (existing ?? []) as {
+    id: string
+    storage_path: string
+    thumbnail_path: string | null
+  }[]
+
+  if (previous.length === 0) return
+
+  const paths = previous.flatMap((row) =>
+    [row.storage_path, row.thumbnail_path].filter((path): path is string => Boolean(path)),
+  )
+
+  if (paths.length > 0) {
+    await supabase.storage.from(ITEM_IMAGE_BUCKET).remove(paths)
+  }
+
+  await supabase
+    .from('item_images')
+    .delete()
+    .in(
+      'id',
+      previous.map((row) => row.id),
+    )
 }
 
 /**

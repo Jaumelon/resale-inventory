@@ -1,22 +1,41 @@
 import { Link, useParams } from '@tanstack/react-router'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 
+import { PhotoPicker } from '../../components/PhotoPicker'
+import type { StagedPhoto } from '../../components/PhotoPicker'
 import { formatMoney } from '../../lib/format'
 import { primaryImagePath } from './api'
-import { useItem, useItemImageUrls } from './queries'
+import { useItem, useItemImageUrls, useReplacePhoto } from './queries'
 
 /** Full details for one item, read from the database. */
 export function ItemDetailPage() {
   const { itemId } = useParams({ strict: false })
-  const item = useItem(itemId ?? '')
+  const id = itemId ?? ''
 
-  // The signing hook works on a list; here there is only ever one item, so its
-  // link is fetched on its own.
+  const item = useItem(id)
+  const replacePhoto = useReplacePhoto()
+  const [staged, setStaged] = useState<StagedPhoto | null>(null)
+
+  // The signing hook works on a list; here there is only ever one item.
   const single = useMemo(() => (item.data ? [item.data] : undefined), [item.data])
   const imageUrls = useItemImageUrls(single, 'full')
 
-  const photoPath = item.data ? primaryImagePath(item.data, 'full') : null
-  const photoUrl = photoPath ? imageUrls.get(photoPath) : undefined
+  const savedPath = item.data ? primaryImagePath(item.data, 'full') : null
+  const savedPhotoUrl = savedPath ? imageUrls.get(savedPath) : undefined
+
+  // While a new photo is staged, show that instead of the saved one, so the
+  // user sees exactly what they are about to save.
+  const displayUrl = staged?.previewUrl ?? savedPhotoUrl
+
+  async function handleSavePhoto() {
+    if (!staged) return
+    try {
+      await replacePhoto.mutateAsync({ itemId: id, image: staged.image })
+      setStaged(null)
+    } catch {
+      // Surfaced below via replacePhoto.isError.
+    }
+  }
 
   if (item.isPending) {
     return (
@@ -56,10 +75,10 @@ export function ItemDetailPage() {
       </Link>
 
       <article className="detail">
-        {photoUrl ? (
+        {displayUrl ? (
           <img
             className="detail__photo card__photo--image"
-            src={photoUrl}
+            src={displayUrl}
             alt={data.title}
             decoding="async"
           />
@@ -118,7 +137,50 @@ export function ItemDetailPage() {
               Edit
             </button>
           </div>
-          <p className="actions__hint">Both arrive in Phase 3.</p>
+          <p className="actions__hint">
+            Both arrive in Phase 3. The photo can be added or changed now.
+          </p>
+
+          <section className="photo-section">
+            <h2 className="photo-section__title">
+              {savedPhotoUrl ? 'Change photo' : 'Add a photo'}
+            </h2>
+
+            <PhotoPicker
+              value={staged}
+              onChange={setStaged}
+              showPreview={false}
+              disabled={replacePhoto.isPending}
+              addLabel={savedPhotoUrl ? 'Choose a different photo' : 'Add photo'}
+            />
+
+            {staged && (
+              <div className="photo-section__actions">
+                <button
+                  type="button"
+                  className="button button--primary"
+                  onClick={() => void handleSavePhoto()}
+                  disabled={replacePhoto.isPending}
+                >
+                  {replacePhoto.isPending ? 'Saving…' : 'Save photo'}
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => setStaged(null)}
+                  disabled={replacePhoto.isPending}
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+
+            {replacePhoto.isError && (
+              <p className="notice notice--error" role="alert">
+                Could not save the photo: {replacePhoto.error?.message ?? 'unknown error'}
+              </p>
+            )}
+          </section>
         </div>
       </article>
     </section>

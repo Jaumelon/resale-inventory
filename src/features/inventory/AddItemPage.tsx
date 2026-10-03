@@ -1,19 +1,14 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import type { ChangeEvent, FormEvent } from 'react'
-import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { useState } from 'react'
 
 import { CategoryInput } from '../../components/CategoryInput'
+import { PhotoPicker } from '../../components/PhotoPicker'
+import type { StagedPhoto } from '../../components/PhotoPicker'
 import { blankToNull, formatMoney, parseAmount, todayIso } from '../../lib/format'
-import { processImage } from '../../lib/image'
-import type { ProcessedImage } from '../../lib/image'
 import { useCategories, useCreateItem } from './queries'
 import { newPhotoKey, uploadItemPhoto } from './storage'
 import type { ItemDraft } from './types'
-
-type StagedPhoto = {
-  image: ProcessedImage
-  previewUrl: string
-}
 
 /**
  * Add an item, with a photo taken straight from the camera.
@@ -21,9 +16,6 @@ type StagedPhoto = {
  * Built mobile-first: full-width fields at 16px (smaller text makes iOS zoom
  * the whole page), a numeric keypad for prices, and the purchase date already
  * filled with today because stock is usually logged as it is bought.
- *
- * The photo is compressed in the browser before it is uploaded, so an 8 MB
- * iPhone photo becomes roughly 150 KB.
  */
 export function AddItemPage() {
   const navigate = useNavigate()
@@ -42,42 +34,12 @@ export function AddItemPage() {
 
   const [staged, setStaged] = useState<StagedPhoto | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  const [photoError, setPhotoError] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
-
-  // Release the preview blob when it is replaced or the page is left, otherwise
-  // the memory is held for the lifetime of the tab.
-  useEffect(() => {
-    return () => {
-      if (staged) URL.revokeObjectURL(staged.previewUrl)
-    }
-  }, [staged])
 
   const costValue = parseAmount(cost)
   const askingValue = parseAmount(askingPrice)
   const profit = costValue !== null && askingValue !== null ? askingValue - costValue : null
   const saving = busy !== null
-
-  async function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    // Clear the input so choosing the same file again still fires a change.
-    event.target.value = ''
-    if (!file) return
-
-    setPhotoError(null)
-    setBusy('Compressing photo…')
-
-    try {
-      const image = await processImage(file)
-      setStaged({ image, previewUrl: URL.createObjectURL(image.full) })
-    } catch (error) {
-      setPhotoError(
-        error instanceof Error ? error.message : 'That photo could not be processed.',
-      )
-    } finally {
-      setBusy(null)
-    }
-  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -132,45 +94,7 @@ export function AddItemPage() {
       <form className="form" onSubmit={handleSubmit}>
         <div className="field">
           <span className="field__label">Photo</span>
-          <div className="photo-field">
-            {staged ? (
-              <div className="photo-field__preview">
-                <img src={staged.previewUrl} alt="The photo you selected" />
-              </div>
-            ) : (
-              <div className="photo-field__empty">No photo yet</div>
-            )}
-
-            <div className="photo-field__actions">
-              <label className="button">
-                {staged ? 'Replace photo' : 'Add photo'}
-                <input
-                  className="photo-field__input"
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoChange}
-                  disabled={saving}
-                />
-              </label>
-
-              {staged && (
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => setStaged(null)}
-                  disabled={saving}
-                >
-                  Remove
-                </button>
-              )}
-            </div>
-
-            {photoError && (
-              <p className="notice notice--error" role="alert">
-                {photoError}
-              </p>
-            )}
-          </div>
+          <PhotoPicker value={staged} onChange={setStaged} disabled={saving} />
         </div>
 
         <label className="field">
