@@ -1,12 +1,22 @@
 import { Link, useParams } from '@tanstack/react-router'
+import { useMemo } from 'react'
 
 import { formatMoney } from '../../lib/format'
-import { useItem } from './queries'
+import { primaryImagePath } from './api'
+import { useItem, useItemImageUrls } from './queries'
 
 /** Full details for one item, read from the database. */
 export function ItemDetailPage() {
   const { itemId } = useParams({ strict: false })
   const item = useItem(itemId ?? '')
+
+  // The signing hook works on a list; here there is only ever one item, so its
+  // link is fetched on its own.
+  const single = useMemo(() => (item.data ? [item.data] : undefined), [item.data])
+  const imageUrls = useItemImageUrls(single, 'full')
+
+  const photoPath = item.data ? primaryImagePath(item.data, 'full') : null
+  const photoUrl = photoPath ? imageUrls.get(photoPath) : undefined
 
   if (item.isPending) {
     return (
@@ -46,8 +56,16 @@ export function ItemDetailPage() {
       </Link>
 
       <article className="detail">
-        {/* Neutral block until photos arrive in the next step. */}
-        <div className="detail__photo card__photo--pending" aria-hidden="true" />
+        {photoUrl ? (
+          <img
+            className="detail__photo card__photo--image"
+            src={photoUrl}
+            alt={data.title}
+            decoding="async"
+          />
+        ) : (
+          <div className="detail__photo card__photo--pending" aria-hidden="true" />
+        )}
 
         <div className="detail__info">
           <p className="detail__eyebrow">

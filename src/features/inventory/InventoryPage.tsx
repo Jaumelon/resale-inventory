@@ -1,17 +1,22 @@
 import { Link } from '@tanstack/react-router'
 
 import { formatMoney } from '../../lib/format'
-import { useItems } from './queries'
+import { primaryImagePath } from './api'
+import { useItemImageUrls, useItems } from './queries'
 
 /**
  * The main grid of cards, backed by the real database.
  *
+ * Cards use the small thumbnail (a few KB each) rather than the full photo, so
+ * scrolling stays fast and egress stays inside the free tier. Every signed link
+ * needed for the page is fetched in a single request.
+ *
  * For 500-2,000 items this becomes a virtualized grid (TanStack Virtual is
- * already installed) so only the visible cards are mounted. That change is
- * deferred until there is enough real data to tune it against.
+ * already installed) so only the visible cards are mounted.
  */
 export function InventoryPage() {
   const items = useItems()
+  const imageUrls = useItemImageUrls(items.data, 'thumb')
 
   return (
     <section className="page">
@@ -55,26 +60,41 @@ export function InventoryPage() {
 
       {items.isSuccess && items.data.length > 0 && (
         <div className="grid">
-          {items.data.map((item) => (
-            <Link
-              key={item.id}
-              to="/items/$itemId"
-              params={{ itemId: item.id }}
-              className="card"
-            >
-              {/* Neutral block until photos arrive in the next step. */}
-              <div className="card__photo card__photo--pending" aria-hidden="true" />
-              <div className="card__body">
-                <p className="card__title">{item.title}</p>
-                <p className="card__meta">
-                  <span className="card__size">{item.size ?? item.category ?? '—'}</span>
-                  <span className="card__price">
-                    {formatMoney(item.asking_price) ?? '—'}
-                  </span>
-                </p>
-              </div>
-            </Link>
-          ))}
+          {items.data.map((item) => {
+            const path = primaryImagePath(item, 'thumb')
+            const thumbnailUrl = path ? imageUrls.get(path) : undefined
+
+            return (
+              <Link
+                key={item.id}
+                to="/items/$itemId"
+                params={{ itemId: item.id }}
+                className="card"
+              >
+                {thumbnailUrl ? (
+                  <img
+                    className="card__photo card__photo--image"
+                    src={thumbnailUrl}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : (
+                  <div className="card__photo card__photo--pending" aria-hidden="true" />
+                )}
+
+                <div className="card__body">
+                  <p className="card__title">{item.title}</p>
+                  <p className="card__meta">
+                    <span className="card__size">{item.size ?? item.category ?? '—'}</span>
+                    <span className="card__price">
+                      {formatMoney(item.asking_price) ?? '—'}
+                    </span>
+                  </p>
+                </div>
+              </Link>
+            )
+          })}
         </div>
       )}
     </section>

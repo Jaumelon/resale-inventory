@@ -1,6 +1,13 @@
 export type ItemStatus = 'in_stock' | 'sold'
 
-/** A row from the `items` table. */
+/** A stored photo for an item. Paths, never full URLs. */
+export type ItemImage = {
+  storage_path: string
+  thumbnail_path: string | null
+  position: number
+}
+
+/** A row from the `items` table, with its photos when they were requested. */
 export type Item = {
   id: string
   title: string
@@ -15,6 +22,7 @@ export type Item = {
   status: ItemStatus
   created_at: string
   updated_at: string
+  item_images?: ItemImage[]
 }
 
 /**
