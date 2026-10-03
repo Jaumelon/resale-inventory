@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "icons": "node scripts/generate-icons.mjs",
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {

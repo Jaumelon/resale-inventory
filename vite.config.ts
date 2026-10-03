@@ -9,7 +9,7 @@ export default defineConfig({
     VitePWA({
       // When a new version is deployed, the app quietly picks it up on next load.
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Resale Inventory',
         short_name: 'Inventory',
@@ -21,10 +21,25 @@ export default defineConfig({
         scope: '/',
         icons: [
           {
-            src: '/icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: '/pwa-192x192.png',
+            sizes: '192x192',
+            type: 'image/png',
             purpose: 'any',
+          },
+          {
+            src: '/pwa-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            // Android masks icons into whatever shape the launcher uses and can
+            // crop anything outside the middle 80%, so this variant has the
+            // artwork scaled down and the background bleeding to the edges.
+            src: '/pwa-maskable-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
           },
         ],
       },
