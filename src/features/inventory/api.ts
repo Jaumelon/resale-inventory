@@ -111,6 +111,40 @@ export async function replaceItemPhoto(itemId: string, image: ProcessedImage): P
 }
 
 /**
+ * Deletes an item along with its photo.
+ *
+ * The row is removed first and the files afterwards, deliberately: once the row
+ * is gone the item is gone, which is what the user asked for. If the file
+ * cleanup then fails, the result is a stray object costing a few kilobytes that
+ * nobody will ever see - far better than an item the user cannot get rid of.
+ * The `item_images` rows disappear on their own via `on delete cascade`.
+ */
+export async function deleteItem(id: string): Promise<void> {
+  const { data: images, error: readError } = await supabase
+    .from('item_images')
+    .select('storage_path, thumbnail_path')
+    .eq('item_id', id)
+
+  if (readError) throw readError
+
+  const { error: deleteError } = await supabase.from('items').delete().eq('id', id)
+  if (deleteError) throw deleteError
+
+  const paths = ((images ?? []) as {
+    storage_path: string
+    thumbnail_path: string | null
+  }[])
+    .flatMap((row) => [row.storage_path, row.thumbnail_path])
+    .filter((path): path is string => Boolean(path))
+
+  if (paths.length > 0) {
+    // Best effort. The item is already gone, so a failure here must not be
+    // reported as "could not delete".
+    await supabase.storage.from(ITEM_IMAGE_BUCKET).remove(paths)
+  }
+}
+
+/**
  * The path to use for an item's photo.
  *
  * Falls back to the full-size image when no thumbnail was stored, so an item

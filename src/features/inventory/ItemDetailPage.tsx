@@ -1,20 +1,24 @@
-import { Link, useParams } from '@tanstack/react-router'
+import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 
 import { PhotoPicker } from '../../components/PhotoPicker'
 import type { StagedPhoto } from '../../components/PhotoPicker'
 import { formatMoney } from '../../lib/format'
 import { primaryImagePath } from './api'
-import { useItem, useItemImageUrls, useReplacePhoto } from './queries'
+import { useDeleteItem, useItem, useItemImageUrls, useReplacePhoto } from './queries'
 
 /** Full details for one item, read from the database. */
 export function ItemDetailPage() {
   const { itemId } = useParams({ strict: false })
   const id = itemId ?? ''
+  const navigate = useNavigate()
 
   const item = useItem(id)
   const replacePhoto = useReplacePhoto()
+  const removeItem = useDeleteItem()
+
   const [staged, setStaged] = useState<StagedPhoto | null>(null)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   // The signing hook works on a list; here there is only ever one item.
   const single = useMemo(() => (item.data ? [item.data] : undefined), [item.data])
@@ -34,6 +38,15 @@ export function ItemDetailPage() {
       setStaged(null)
     } catch {
       // Surfaced below via replacePhoto.isError.
+    }
+  }
+
+  async function handleDelete() {
+    try {
+      await removeItem.mutateAsync(id)
+      await navigate({ to: '/' })
+    } catch {
+      // Surfaced below via removeItem.isError.
     }
   }
 
@@ -136,10 +149,51 @@ export function ItemDetailPage() {
             <button type="button" className="button" disabled>
               Edit
             </button>
+            <button
+              type="button"
+              className="button button--danger"
+              onClick={() => setConfirmingDelete(true)}
+              disabled={confirmingDelete || removeItem.isPending}
+            >
+              Delete
+            </button>
           </div>
           <p className="actions__hint">
-            Both arrive in Phase 3. The photo can be added or changed now.
+            Mark as sold and Edit arrive in Phase 3. The photo can be changed now.
           </p>
+
+          {confirmingDelete && (
+            <div className="confirm">
+              <p className="confirm__text">
+                Delete “{data.title}”? Its photo is deleted too. This cannot be
+                undone.
+              </p>
+              <div className="confirm__actions">
+                <button
+                  type="button"
+                  className="button button--danger"
+                  onClick={() => void handleDelete()}
+                  disabled={removeItem.isPending}
+                >
+                  {removeItem.isPending ? 'Deleting…' : 'Yes, delete it'}
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => setConfirmingDelete(false)}
+                  disabled={removeItem.isPending}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {removeItem.isError && (
+            <p className="notice notice--error" role="alert">
+              Could not delete: {removeItem.error?.message ?? 'unknown error'}
+            </p>
+          )}
 
           <section className="photo-section">
             <h2 className="photo-section__title">

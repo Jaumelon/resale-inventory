@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import type { ProcessedImage } from '../../lib/image'
 import {
   createItem,
+  deleteItem,
   fetchCategories,
   fetchItem,
   fetchItems,
@@ -75,6 +76,19 @@ export function useReplacePhoto() {
     onSuccess: (_result, variables) => {
       void queryClient.invalidateQueries({ queryKey: inventoryKeys.items })
       void queryClient.invalidateQueries({ queryKey: inventoryKeys.item(variables.itemId) })
+    },
+  })
+}
+
+export function useDeleteItem() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id: string) => deleteItem(id),
+    onSuccess: () => {
+      // Removing the last item of a category should remove the category too.
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.items })
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.categories })
     },
   })
 }
