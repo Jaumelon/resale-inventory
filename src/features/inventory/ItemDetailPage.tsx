@@ -77,13 +77,13 @@ export function ItemDetailPage() {
       <article className="detail">
         {displayUrl ? (
           <img
-            className="detail__photo card__photo--image"
+            className="detail__photo detail__photo--image"
             src={displayUrl}
             alt={data.title}
             decoding="async"
           />
         ) : (
-          <div className="detail__photo card__photo--pending" aria-hidden="true" />
+          <div className="detail__photo detail__photo--pending" aria-hidden="true" />
         )}
 
         <div className="detail__info">

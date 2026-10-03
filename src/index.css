@@ -348,6 +348,12 @@ button {
 
 .detail {
   display: grid;
+  /* minmax(0, 1fr) rather than letting the column size itself.
+     An `auto` column grows to fit its widest content, and a photo can be up to
+     1000px wide - so the column burst past the screen and only the left part of
+     the image was visible, which looks like an image that never finished
+     loading. minmax(0, ...) clamps it to the container. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
 }
 
@@ -361,9 +367,23 @@ button {
 
 .detail__photo {
   width: 100%;
-  aspect-ratio: 3 / 4;
+  max-width: 100%;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  background: var(--surface-muted);
+}
+
+/* A real photo: shown whole, never cropped. On a detail page you want to see
+   the entire garment, not a cropped-to-fit version of it. */
+.detail__photo--image {
+  display: block;
+  height: auto;
+}
+
+/* The placeholder keeps a fixed shape so the layout does not jump around while
+   the image is still being signed and fetched. */
+.detail__photo--pending {
+  aspect-ratio: 3 / 4;
 }
 
 .detail__eyebrow {
