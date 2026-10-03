@@ -997,6 +997,27 @@ label.button {
   color: var(--text-muted);
 }
 
+/* --------------------------------------------------------------------------
+   Search and filters
+   -------------------------------------------------------------------------- */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.filters__search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.filters__select {
+  flex: 0 1 190px;
+  min-width: 0;
+}
+
 .empty__action {
   margin-top: 18px;
 }
