@@ -58,6 +58,13 @@ export function AppLayout() {
               >
                 Sold
               </Link>
+              <Link
+                to="/stats"
+                className="nav__link"
+                activeProps={{ className: 'nav__link is-active' }}
+              >
+                Stats
+              </Link>
             </nav>
 
             <button

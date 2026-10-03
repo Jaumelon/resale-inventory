@@ -5,6 +5,7 @@ import { AddItemPage } from './features/inventory/AddItemPage'
 import { InventoryPage } from './features/inventory/InventoryPage'
 import { ItemDetailPage } from './features/inventory/ItemDetailPage'
 import { SoldPage } from './features/sales/SoldPage'
+import { StatsPage } from './features/stats/StatsPage'
 
 /**
  * Routing, defined in code rather than by file convention.
@@ -41,11 +42,18 @@ const soldRoute = createRoute({
   component: SoldPage,
 })
 
+const statsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/stats',
+  component: StatsPage,
+})
+
 const routeTree = rootRoute.addChildren([
   inventoryRoute,
   itemDetailRoute,
   addItemRoute,
   soldRoute,
+  statsRoute,
 ])
 
 export const router = createRouter({ routeTree })
