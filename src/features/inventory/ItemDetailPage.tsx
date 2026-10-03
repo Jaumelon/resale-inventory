@@ -203,6 +203,13 @@ export function ItemDetailPage() {
                 >
                   {unsell.isPending ? 'Moving…' : 'Move back to stock'}
                 </button>
+                <Link
+                  to="/items/$itemId/edit"
+                  params={{ itemId: id }}
+                  className="button"
+                >
+                  Edit
+                </Link>
                 <button
                   type="button"
                   className="button button--danger"
@@ -227,9 +234,13 @@ export function ItemDetailPage() {
                 >
                   Mark as sold
                 </button>
-                <button type="button" className="button" disabled>
+                <Link
+                  to="/items/$itemId/edit"
+                  params={{ itemId: id }}
+                  className="button"
+                >
                   Edit
-                </button>
+                </Link>
                 <button
                   type="button"
                   className="button button--danger"

@@ -14,6 +14,7 @@ import {
   saveItemImage,
   sellItem,
   unsellItem,
+  updateItem,
 } from './api'
 import { signedImageUrls } from './storage'
 import type { Item, ItemDraft } from './types'
@@ -50,7 +51,8 @@ export function useCategories() {
 }
 
 /**
- * Everything that could have changed when an item is created, sold or removed.
+ * Everything that could have changed when an item is created, edited, sold or
+ * removed.
  *
  * Invalidating broadly is deliberate: an item moving between in-stock and sold
  * changes two lists plus the category list, and getting that subtly wrong shows
@@ -82,6 +84,24 @@ export function useCreateItem() {
       return created
     },
     onSuccess: invalidate,
+  })
+}
+
+export type UpdateItemInput = {
+  id: string
+  draft: ItemDraft
+}
+
+export function useUpdateItem() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, draft }: UpdateItemInput) => updateItem(id, draft),
+    onSuccess: (_result, variables) => {
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.items })
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.item(variables.id) })
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.categories })
+    },
   })
 }
 

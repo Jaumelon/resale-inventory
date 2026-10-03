@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter } from '@tanstack/react-rout
 
 import { AppLayout } from './components/AppLayout'
 import { AddItemPage } from './features/inventory/AddItemPage'
+import { EditItemPage } from './features/inventory/EditItemPage'
 import { InventoryPage } from './features/inventory/InventoryPage'
 import { ItemDetailPage } from './features/inventory/ItemDetailPage'
 import { SoldPage } from './features/sales/SoldPage'
@@ -28,6 +29,13 @@ const itemDetailRoute = createRoute({
   component: ItemDetailPage,
 })
 
+// A third segment, so it can never collide with the two-segment item route.
+const editItemRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/items/$itemId/edit',
+  component: EditItemPage,
+})
+
 // `/add` rather than `/items/new`, so a static path can never be mistaken for an
 // item id by the dynamic route above.
 const addItemRoute = createRoute({
@@ -51,6 +59,7 @@ const statsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   inventoryRoute,
   itemDetailRoute,
+  editItemRoute,
   addItemRoute,
   soldRoute,
   statsRoute,

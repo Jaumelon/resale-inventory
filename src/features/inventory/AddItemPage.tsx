@@ -1,63 +1,28 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import type { FormEvent } from 'react'
 import { useState } from 'react'
 
-import { CategoryInput } from '../../components/CategoryInput'
 import { PhotoPicker } from '../../components/PhotoPicker'
 import type { StagedPhoto } from '../../components/PhotoPicker'
-import { blankToNull, formatMoney, parseAmount, todayIso } from '../../lib/format'
-import { useCategories, useCreateItem } from './queries'
+import { blankDraft, ItemForm } from './ItemForm'
+import { useCreateItem } from './queries'
 import { newPhotoKey, uploadItemPhoto } from './storage'
 import type { ItemDraft } from './types'
 
 /**
  * Add an item, with a photo taken straight from the camera.
  *
- * Built mobile-first: full-width fields at 16px (smaller text makes iOS zoom
- * the whole page), a numeric keypad for prices, and the purchase date already
- * filled with today because stock is usually logged as it is bought.
+ * The fields themselves live in ItemForm, shared with the Edit page.
  */
 export function AddItemPage() {
   const navigate = useNavigate()
-  const categories = useCategories()
   const createItem = useCreateItem()
-
-  const [title, setTitle] = useState('')
-  const [category, setCategory] = useState('')
-  const [size, setSize] = useState('')
-  const [brand, setBrand] = useState('')
-  const [cost, setCost] = useState('')
-  const [askingPrice, setAskingPrice] = useState('')
-  const [purchaseDate, setPurchaseDate] = useState(todayIso)
-  const [purchasePlace, setPurchasePlace] = useState('')
-  const [description, setDescription] = useState('')
 
   const [staged, setStaged] = useState<StagedPhoto | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
 
-  const costValue = parseAmount(cost)
-  const askingValue = parseAmount(askingPrice)
-  const profit = costValue !== null && askingValue !== null ? askingValue - costValue : null
-  const saving = busy !== null
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (title.trim() === '') return
-
+  async function handleSubmit(draft: ItemDraft) {
     setSaveError(null)
-
-    const draft: ItemDraft = {
-      title: title.trim(),
-      description: blankToNull(description),
-      category: blankToNull(category),
-      size: blankToNull(size),
-      brand: blankToNull(brand),
-      cost: costValue,
-      asking_price: askingValue,
-      purchase_date: purchaseDate === '' ? null : purchaseDate,
-      purchase_place: blankToNull(purchasePlace),
-    }
 
     try {
       let photo: { fullPath: string; thumbPath: string } | null = null
@@ -91,144 +56,20 @@ export function AddItemPage() {
         <p className="page__subtitle">Only the title is required.</p>
       </header>
 
-      <form className="form" onSubmit={handleSubmit}>
-        {/* Title first: it is where the details actually live, so it should be
-            the first thing under the thumb. */}
-        <label className="field">
-          <span className="field__label">Title</span>
-          <input
-            className="field__input"
-            type="text"
-            name="title"
-            autoFocus
-            required
-            placeholder="e.g. Pink stripe wool skirt, M"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-          />
-          <span className="field__hint">
-            Everything you would search for: colour, fabric, type, size.
-          </span>
-        </label>
-
-        <div className="field">
-          <span className="field__label">Photo</span>
-          <PhotoPicker value={staged} onChange={setStaged} disabled={saving} />
-        </div>
-
-        <div className="field">
-          <span className="field__label">Category</span>
-          <CategoryInput
-            value={category}
-            onChange={setCategory}
-            suggestions={categories.data ?? []}
-          />
-        </div>
-
-        <div className="form__row">
-          <label className="field">
-            <span className="field__label">Size</span>
-            <input
-              className="field__input"
-              type="text"
-              placeholder="M"
-              value={size}
-              onChange={(event) => setSize(event.target.value)}
-            />
-          </label>
-
-          <label className="field">
-            <span className="field__label">Brand</span>
-            <input
-              className="field__input"
-              type="text"
-              value={brand}
-              onChange={(event) => setBrand(event.target.value)}
-            />
-          </label>
-        </div>
-
-        <div className="form__row">
-          <label className="field">
-            <span className="field__label">Cost</span>
-            <input
-              className="field__input"
-              type="text"
-              inputMode="decimal"
-              placeholder="0,00"
-              value={cost}
-              onChange={(event) => setCost(event.target.value)}
-            />
-          </label>
-
-          <label className="field">
-            <span className="field__label">Asking price</span>
-            <input
-              className="field__input"
-              type="text"
-              inputMode="decimal"
-              placeholder="0,00"
-              value={askingPrice}
-              onChange={(event) => setAskingPrice(event.target.value)}
-            />
-          </label>
-        </div>
-
-        {profit !== null && (
-          <p className={profit >= 0 ? 'profit profit--good' : 'profit profit--bad'}>
-            Margin at asking price: <strong>{formatMoney(profit)}</strong>
-          </p>
-        )}
-
-        <div className="form__row">
-          <label className="field">
-            <span className="field__label">Purchase date</span>
-            <input
-              className="field__input"
-              type="date"
-              value={purchaseDate}
-              onChange={(event) => setPurchaseDate(event.target.value)}
-            />
-          </label>
-
-          <label className="field">
-            <span className="field__label">Purchase place</span>
-            <input
-              className="field__input"
-              type="text"
-              placeholder="e.g. Vinted"
-              value={purchasePlace}
-              onChange={(event) => setPurchasePlace(event.target.value)}
-            />
-          </label>
-        </div>
-
-        <label className="field">
-          <span className="field__label">Description</span>
-          <textarea
-            className="field__input field__input--area"
-            rows={3}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-        </label>
-
-        {saveError && (
-          <p className="notice notice--error" role="alert">
-            Could not save: {saveError}
-          </p>
-        )}
-
-        <div className="form__actions">
-          <button
-            className="button button--primary"
-            type="submit"
-            disabled={saving || title.trim() === ''}
-          >
-            {busy ?? 'Save item'}
-          </button>
-        </div>
-      </form>
+      <ItemForm
+        initial={blankDraft()}
+        submitLabel="Save item"
+        busyLabel={busy ?? 'Saving…'}
+        busy={busy !== null}
+        error={saveError ? `Could not save: ${saveError}` : null}
+        onSubmit={(draft) => void handleSubmit(draft)}
+        leading={
+          <div className="field">
+            <span className="field__label">Photo</span>
+            <PhotoPicker value={staged} onChange={setStaged} disabled={busy !== null} />
+          </div>
+        }
+      />
     </section>
   )
 }

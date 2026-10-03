@@ -218,6 +218,27 @@ export function primaryImagePath(item: Item, variant: 'thumb' | 'full'): string 
   return variant === 'full' ? image.storage_path : (image.thumbnail_path ?? image.storage_path)
 }
 
+/** Updates an item's details. The photo is managed separately. */
+export async function updateItem(id: string, draft: ItemDraft): Promise<void> {
+  const { error } = await supabase.from('items').update(draft).eq('id', id)
+  if (error) throw error
+}
+
+/** An item's editable values, for pre-filling the edit form. */
+export function draftFromItem(item: Item): ItemDraft {
+  return {
+    title: item.title,
+    description: item.description,
+    category: item.category,
+    size: item.size,
+    brand: item.brand,
+    cost: item.cost,
+    asking_price: item.asking_price,
+    purchase_date: item.purchase_date,
+    purchase_place: item.purchase_place,
+  }
+}
+
 /** The sale for an item, if it has one, whatever shape PostgREST returned. */
 export function saleOf(item: Item): Sale | null {
   const raw = item.sales
