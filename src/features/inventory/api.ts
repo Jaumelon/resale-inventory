@@ -159,31 +159,51 @@ export async function deleteItem(id: string): Promise<void> {
 }
 
 /**
- * Records a sale and marks the item as sold.
+ * Records one or more sales and marks those items as sold.
  *
- * The item is flagged as well as gaining a sale row, so the grid can filter on
- * a single indexed column rather than joining.
+ * Written as a batch from the start: selling a bag of things at once is a
+ * single action to the user, and doing it a round trip per item would be slow
+ * and could stop half-way if the connection dropped. Two writes in total,
+ * however many items are involved.
+ *
+ * Items are flagged as well as gaining a sale row, so the grid can filter on a
+ * single indexed column rather than joining.
  */
-export async function sellItem(
-  itemId: string,
-  salePrice: number,
+export async function sellItems(
+  entries: { itemId: string; salePrice: number }[],
   saleDate: string,
 ): Promise<void> {
-  const { error: saleError } = await supabase
-    .from('sales')
-    .upsert(
-      { item_id: itemId, sale_price: salePrice, sale_date: saleDate },
-      { onConflict: 'item_id' },
-    )
+  if (entries.length === 0) return
+
+  const { error: saleError } = await supabase.from('sales').upsert(
+    entries.map((entry) => ({
+      item_id: entry.itemId,
+      sale_price: entry.salePrice,
+      sale_date: saleDate,
+    })),
+    { onConflict: 'item_id' },
+  )
 
   if (saleError) throw saleError
 
   const { error: itemError } = await supabase
     .from('items')
     .update({ status: 'sold' })
-    .eq('id', itemId)
+    .in(
+      'id',
+      entries.map((entry) => entry.itemId),
+    )
 
   if (itemError) throw itemError
+}
+
+/** Selling a single item - the common case, used by the item's own page. */
+export async function sellItem(
+  itemId: string,
+  salePrice: number,
+  saleDate: string,
+): Promise<void> {
+  await sellItems([{ itemId, salePrice }], saleDate)
 }
 
 /**

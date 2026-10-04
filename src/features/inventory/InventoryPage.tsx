@@ -28,6 +28,7 @@ export function InventoryPage() {
   const items = useItems()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
+  const [size, setSize] = useState('')
   const [sort, setSort] = useState<SortOrder>('newest')
 
   // Signed links are fetched for everything loaded, not just what is visible,
@@ -35,18 +36,28 @@ export function InventoryPage() {
   const imageUrls = useItemImageUrls(items.data, 'thumb')
 
   const allItems = useMemo(() => items.data ?? [], [items.data])
-  const categories = useMemo(() => collectCategories(allItems), [allItems])
+
+  const categories = useMemo(
+    () => uniqueValues(allItems.map((item) => item.category), 'alpha'),
+    [allItems],
+  )
+  const sizes = useMemo(
+    () => uniqueValues(allItems.map((item) => item.size), 'natural'),
+    [allItems],
+  )
 
   const visible = useMemo(
-    () => sortItems(filterItems(allItems, query, category), sort),
-    [allItems, query, category, sort],
+    () => sortItems(filterItems(allItems, query, category, size), sort),
+    [allItems, query, category, size, sort],
   )
 
   const hasItems = items.isSuccess && allItems.length > 0
+  const hiddenByFilters = allItems.length - visible.length
 
   function clearFilters() {
     setQuery('')
     setCategory('')
+    setSize('')
   }
 
   return (
@@ -58,9 +69,14 @@ export function InventoryPage() {
             {describeCount(items.data, visible.length, allItems.length)}
           </p>
         </div>
-        <Link to="/add" className="button button--primary">
-          Add item
-        </Link>
+        <div className="page__head-actions">
+          <Link to="/sell" className="button">
+            Sell
+          </Link>
+          <Link to="/add" className="button button--primary">
+            Add item
+          </Link>
+        </div>
       </header>
 
       {hasItems && (
@@ -68,7 +84,7 @@ export function InventoryPage() {
           <input
             className="field__input filters__search"
             type="search"
-            placeholder="pink wool skirt, size M, Zara…"
+            placeholder="Search"
             aria-label="Search your inventory"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -84,6 +100,22 @@ export function InventoryPage() {
               >
                 <option value="">All categories</option>
                 {categories.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {sizes.length > 0 && (
+              <select
+                className="field__input filters__select"
+                aria-label="Filter by size"
+                value={size}
+                onChange={(event) => setSize(event.target.value)}
+              >
+                <option value="">All sizes</option>
+                {sizes.map((value) => (
                   <option key={value} value={value}>
                     {value}
                   </option>
@@ -137,9 +169,7 @@ export function InventoryPage() {
         <div className="empty">
           <h2 className="empty__title">Nothing matches</h2>
           <p className="empty__text">
-            No items match “{query.trim()}”
-            {category ? ` in ${category}` : ''}. Try fewer words, or clear the
-            filters.
+            No items match those filters. Try fewer words, or clear them.
           </p>
           <button type="button" className="button empty__action" onClick={clearFilters}>
             Clear filters
@@ -186,22 +216,45 @@ export function InventoryPage() {
           })}
         </div>
       )}
+
+      {visible.length > 0 && hiddenByFilters > 0 && (
+        <p className="filters__note">
+          {hiddenByFilters} item{hiddenByFilters === 1 ? '' : 's'} hidden by your
+          filters.{' '}
+          <button type="button" className="linkbutton" onClick={clearFilters}>
+            Show all
+          </button>
+        </p>
+      )}
     </section>
   )
 }
 
-/** Category names in use, deduplicated case-insensitively. */
-function collectCategories(items: Item[]): string[] {
+/**
+ * The distinct values in use, in the order that makes sense for the field.
+ *
+ * "natural" sorts numbers the way a person would - 38 before 40 - and keeps
+ * letters in alphabetical order alongside them, so shoe sizes and clothing
+ * sizes can live in the same list without looking scrambled.
+ */
+function uniqueValues(
+  values: (string | null)[],
+  order: 'alpha' | 'natural',
+): string[] {
   const seen = new Map<string, string>()
 
-  for (const item of items) {
-    const value = item.category?.trim()
-    if (!value) continue
-    const key = value.toLowerCase()
-    if (!seen.has(key)) seen.set(key, value)
+  for (const value of values) {
+    const trimmed = value?.trim()
+    if (!trimmed) continue
+    const key = trimmed.toLowerCase()
+    if (!seen.has(key)) seen.set(key, trimmed)
   }
 
-  return [...seen.values()].sort((a, b) => a.localeCompare(b))
+  const list = [...seen.values()]
+
+  return order === 'natural'
+    ? list.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    : list.sort((a, b) => a.localeCompare(b))
 }
 
 /**
@@ -211,8 +264,14 @@ function collectCategories(items: Item[]): string[] {
  * actually search for clothes. Matching the query as one literal phrase - the
  * obvious first implementation - would find nothing.
  */
-function filterItems(items: Item[], query: string, category: string): Item[] {
+function filterItems(
+  items: Item[],
+  query: string,
+  category: string,
+  size: string,
+): Item[] {
   const wantedCategory = category.trim().toLowerCase()
+  const wantedSize = size.trim().toLowerCase()
   const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
 
   return items.filter((item) => {
@@ -220,6 +279,10 @@ function filterItems(items: Item[], query: string, category: string): Item[] {
       wantedCategory !== '' &&
       (item.category ?? '').trim().toLowerCase() !== wantedCategory
     ) {
+      return false
+    }
+
+    if (wantedSize !== '' && (item.size ?? '').trim().toLowerCase() !== wantedSize) {
       return false
     }
 
@@ -246,7 +309,9 @@ function sortItems(items: Item[], order: SortOrder): Item[] {
       return sorted.sort((a, b) => (b.asking_price ?? -1) - (a.asking_price ?? -1))
     case 'price-low':
       return sorted.sort(
-        (a, b) => (a.asking_price ?? Number.MAX_SAFE_INTEGER) - (b.asking_price ?? Number.MAX_SAFE_INTEGER),
+        (a, b) =>
+          (a.asking_price ?? Number.MAX_SAFE_INTEGER) -
+          (b.asking_price ?? Number.MAX_SAFE_INTEGER),
       )
     case 'newest':
     default:

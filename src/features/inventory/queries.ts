@@ -13,6 +13,7 @@ import {
   replaceItemPhoto,
   saveItemImage,
   sellItem,
+  sellItems,
   unsellItem,
   updateItem,
 } from './api'
@@ -133,12 +134,28 @@ export type SellItemInput = {
   saleDate: string
 }
 
+/** Sells one item, from its own page. */
 export function useSellItem() {
   const invalidate = useInvalidateInventory()
 
   return useMutation({
     mutationFn: ({ itemId, salePrice, saleDate }: SellItemInput) =>
       sellItem(itemId, salePrice, saleDate),
+    onSuccess: invalidate,
+  })
+}
+
+export type SellItemsInput = {
+  entries: { itemId: string; salePrice: number }[]
+  saleDate: string
+}
+
+/** Sells several items at once, from the Sell screen. */
+export function useSellItems() {
+  const invalidate = useInvalidateInventory()
+
+  return useMutation({
+    mutationFn: ({ entries, saleDate }: SellItemsInput) => sellItems(entries, saleDate),
     onSuccess: invalidate,
   })
 }

@@ -2,9 +2,24 @@ import type { FormEvent, ReactNode } from 'react'
 import { useState } from 'react'
 
 import { CategoryInput } from '../../components/CategoryInput'
-import { blankToNull, formatMoney, parseAmount, todayIso } from '../../lib/format'
+import { blankToNull, formatMoney, parseAmount } from '../../lib/format'
 import { useCategories } from './queries'
 import type { ItemDraft } from './types'
+
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
 
 type ItemFormProps = {
   /** The values to start from. */
@@ -42,13 +57,35 @@ export function ItemForm({
   const [brand, setBrand] = useState(initial.brand ?? '')
   const [cost, setCost] = useState(toInput(initial.cost))
   const [askingPrice, setAskingPrice] = useState(toInput(initial.asking_price))
-  const [purchaseDate, setPurchaseDate] = useState(initial.purchase_date ?? '')
+
+  // Only the month and year are asked for, because the day is never useful for
+  // a purchase - you know it was "sometime in March", not the 12th.
+  const [month, setMonth] = useState(initial.purchase_date?.slice(5, 7) ?? '')
+  const [year, setYear] = useState(initial.purchase_date?.slice(0, 4) ?? '')
+
   const [purchasePlace, setPurchasePlace] = useState(initial.purchase_place ?? '')
   const [description, setDescription] = useState(initial.description ?? '')
 
   const costValue = parseAmount(cost)
   const askingValue = parseAmount(askingPrice)
   const profit = costValue !== null && askingValue !== null ? askingValue - costValue : null
+
+  function resolvePurchaseDate(): string | null {
+    if (month === '' || year === '') return null
+
+    const original = initial.purchase_date
+
+    // If the month and year were not touched, keep the exact original date.
+    // Without this, editing an item would silently reset a recorded day to the
+    // 1st, quietly shifting every "days to sell" figure that used it.
+    if (original && original.slice(0, 4) === year && original.slice(5, 7) === month) {
+      return original
+    }
+
+    // First of the month: the database column is a real date, so a month and
+    // year have to be stored as something, and the 1st is the honest choice.
+    return `${year}-${month}-01`
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -62,7 +99,7 @@ export function ItemForm({
       brand: blankToNull(brand),
       cost: costValue,
       asking_price: askingValue,
-      purchase_date: purchaseDate === '' ? null : purchaseDate,
+      purchase_date: resolvePurchaseDate(),
       purchase_place: blankToNull(purchasePlace),
     })
   }
@@ -152,15 +189,41 @@ export function ItemForm({
       )}
 
       <div className="form__row">
-        <label className="field">
+        <div className="field">
           <span className="field__label">Purchase date</span>
-          <input
-            className="field__input"
-            type="date"
-            value={purchaseDate}
-            onChange={(event) => setPurchaseDate(event.target.value)}
-          />
-        </label>
+          <div className="field__pair">
+            <select
+              className="field__input"
+              aria-label="Purchase month"
+              value={month}
+              onChange={(event) => setMonth(event.target.value)}
+            >
+              <option value="">Month</option>
+              {MONTHS.map((name, index) => {
+                const value = String(index + 1).padStart(2, '0')
+                return (
+                  <option key={value} value={value}>
+                    {name}
+                  </option>
+                )
+              })}
+            </select>
+
+            <select
+              className="field__input"
+              aria-label="Purchase year"
+              value={year}
+              onChange={(event) => setYear(event.target.value)}
+            >
+              <option value="">Year</option>
+              {yearOptions().map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
 
         <label className="field">
           <span className="field__label">Purchase place</span>
@@ -203,8 +266,11 @@ export function ItemForm({
   )
 }
 
-/** A blank set of fields, with the purchase date already set to today. */
+/** A blank set of fields, with the purchase month set to the current month. */
 export function blankDraft(): ItemDraft {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+
   return {
     title: '',
     description: null,
@@ -213,9 +279,21 @@ export function blankDraft(): ItemDraft {
     brand: null,
     cost: null,
     asking_price: null,
-    purchase_date: todayIso(),
+    purchase_date: `${now.getFullYear()}-${month}-01`,
     purchase_place: null,
   }
+}
+
+/** The current year and the ten before it, newest first. */
+function yearOptions(): string[] {
+  const current = new Date().getFullYear()
+  const years: string[] = []
+
+  for (let year = current; year >= current - 10; year -= 1) {
+    years.push(String(year))
+  }
+
+  return years
 }
 
 /** Numbers become the comma form a Spanish keyboard expects. */
