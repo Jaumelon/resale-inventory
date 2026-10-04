@@ -289,6 +289,57 @@ button {
   box-shadow: var(--shadow-md);
 }
 
+/* Selection mode: the same card, but it toggles instead of navigating. */
+.card--pick {
+  position: relative;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card--pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.card.card--pick.card--on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent), var(--shadow-md);
+}
+
+.card__check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.86);
+  color: transparent;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  backdrop-filter: blur(4px);
+}
+
+.card--on .card__check {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+@media (prefers-color-scheme: dark) {
+  .card__check {
+    background: rgba(23, 26, 33, 0.82);
+  }
+}
+
 .card__photo {
   width: 100%;
   aspect-ratio: 3 / 4;
@@ -868,6 +919,7 @@ button {
 
 .pick__body {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
@@ -902,6 +954,7 @@ button {
 .bulk-bar {
   position: sticky;
   bottom: 0;
+  z-index: 10;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -919,6 +972,34 @@ button {
   font-size: 13.5px;
   font-weight: 550;
   color: var(--text-muted);
+}
+
+.bulk-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* On a phone the bar becomes two rows: the count, then the buttons, with the
+   main action given a full-width row of its own. */
+@media (max-width: 560px) {
+  .bulk-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .bulk-bar__actions {
+    margin-left: 0;
+  }
+
+  .bulk-bar__actions .button {
+    flex: 1;
+  }
+
+  .bulk-bar__actions .button--primary {
+    flex: 1 0 100%;
+  }
 }
 
 .button {
@@ -1363,6 +1444,18 @@ a.button {
 /* --------------------------------------------------------------------------
    Inline states
    -------------------------------------------------------------------------- */
+
+.notice--success {
+  background: #e8f6ec;
+  color: #1d6b3a;
+}
+
+@media (prefers-color-scheme: dark) {
+  .notice--success {
+    background: #16281d;
+    color: #8fd6a5;
+  }
+}
 
 .notice--error {
   background: #fdecec;

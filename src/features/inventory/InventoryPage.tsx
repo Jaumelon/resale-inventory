@@ -1,12 +1,18 @@
 import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 
-import { formatMoney } from '../../lib/format'
+import { formatMoney, parseAmount, todayIso } from '../../lib/format'
 import { primaryImagePath } from './api'
-import { useItemImageUrls, useItems } from './queries'
+import { useItemImageUrls, useItems, useSellItems } from './queries'
 import type { Item } from './types'
 
 type SortOrder = 'newest' | 'oldest' | 'price-high' | 'price-low'
+
+/**
+ * `browse` is the normal grid. `pick` is that same grid with selection turned
+ * on, so search and filters still work. `confirm` reviews only what was picked.
+ */
+type Mode = 'browse' | 'pick' | 'confirm'
 
 const SORT_LABELS: Record<SortOrder, string> = {
   newest: 'Newest first',
@@ -18,6 +24,11 @@ const SORT_LABELS: Record<SortOrder, string> = {
 /**
  * The main grid of cards, backed by the real database.
  *
+ * Selling happens here rather than on a screen of its own. The filters you
+ * already use to narrow the grid down are exactly the ones you want when
+ * selling a batch, and a separate list would only mean scrolling through
+ * everything a second time.
+ *
  * Search, filtering and sorting all happen in the browser over the
  * already-loaded items, so results update as you type with no network round
  * trip. If the inventory ever grows past a few thousand items this moves to the
@@ -26,10 +37,19 @@ const SORT_LABELS: Record<SortOrder, string> = {
  */
 export function InventoryPage() {
   const items = useItems()
+  const sell = useSellItems()
+
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [size, setSize] = useState('')
   const [sort, setSort] = useState<SortOrder>('newest')
+
+  const [mode, setMode] = useState<Mode>('browse')
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [prices, setPrices] = useState<Record<string, string>>({})
+  const [saleDate, setSaleDate] = useState(todayIso)
+  const [error, setError] = useState<string | null>(null)
+  const [justSold, setJustSold] = useState<number | null>(null)
 
   // Signed links are fetched for everything loaded, not just what is visible,
   // so typing in the search box never triggers a new request.
@@ -51,8 +71,18 @@ export function InventoryPage() {
     [allItems, query, category, size, sort],
   )
 
+  // Derived from the full list rather than from what was on screen, so an item
+  // picked and then filtered out of sight is still sold with the rest.
+  const pickedItems = useMemo(
+    () => allItems.filter((item) => picked.has(item.id)),
+    [allItems, picked],
+  )
+
   const hasItems = items.isSuccess && allItems.length > 0
   const hiddenByFilters = allItems.length - visible.length
+  const missingPrice = pickedItems.some(
+    (item) => parseAmount(priceOf(item, prices)) === null,
+  )
 
   function clearFilters() {
     setQuery('')
@@ -60,83 +90,118 @@ export function InventoryPage() {
     setSize('')
   }
 
+  function startPicking() {
+    setError(null)
+    setJustSold(null)
+    setMode('pick')
+  }
+
+  function stopPicking() {
+    setError(null)
+    setPicked(new Set())
+    setPrices({})
+    setMode('browse')
+  }
+
+  function toggle(id: string) {
+    setPicked((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  /** Adds everything currently passing the filters, keeping what is picked. */
+  function pickAllVisible() {
+    setPicked((current) => {
+      const next = new Set(current)
+      for (const item of visible) next.add(item.id)
+      return next
+    })
+  }
+
+  async function handleConfirm() {
+    setError(null)
+
+    const entries = pickedItems.map((item) => ({
+      itemId: item.id,
+      salePrice: parseAmount(priceOf(item, prices)),
+    }))
+
+    if (entries.some((entry) => entry.salePrice === null)) {
+      setError('Every selected item needs a price before it can be sold.')
+      return
+    }
+
+    try {
+      await sell.mutateAsync({
+        entries: entries.map((entry) => ({
+          itemId: entry.itemId,
+          salePrice: entry.salePrice as number,
+        })),
+        saleDate,
+      })
+
+      setJustSold(pickedItems.length)
+      stopPicking()
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : 'Could not record those sales.',
+      )
+    }
+  }
+
+  const confirming = mode === 'confirm' && pickedItems.length > 0
+
   return (
     <section className="page">
       <header className="page__head page__head--row">
         <div>
-          <h1 className="page__title">Inventory</h1>
+          <h1 className="page__title">{confirming ? 'Confirm sale' : 'Inventory'}</h1>
           <p className="page__subtitle">
-            {describeCount(items.data, visible.length, allItems.length)}
+            {confirming
+              ? `${pickedItems.length} item${pickedItems.length === 1 ? '' : 's'} to sell`
+              : mode === 'pick'
+                ? 'Tap the items you sold. Search and filters still work.'
+                : describeCount(items.data, visible.length, allItems.length)}
           </p>
         </div>
+
         <div className="page__head-actions">
-          <Link to="/sell" className="button">
-            Sell
-          </Link>
-          <Link to="/add" className="button button--primary">
-            Add item
-          </Link>
+          {mode === 'browse' ? (
+            <>
+              <button
+                type="button"
+                className="button"
+                onClick={startPicking}
+                disabled={!hasItems}
+              >
+                Sell
+              </button>
+              <Link to="/add" className="button button--primary">
+                Add item
+              </Link>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="button"
+              onClick={confirming ? () => setMode('pick') : stopPicking}
+            >
+              {confirming ? 'Back' : 'Cancel'}
+            </button>
+          )}
         </div>
       </header>
 
-      {hasItems && (
-        <div className="filters">
-          <input
-            className="field__input filters__search"
-            type="search"
-            placeholder="Search"
-            aria-label="Search your inventory"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-
-          <div className="filters__row">
-            {categories.length > 0 && (
-              <select
-                className="field__input filters__select"
-                aria-label="Filter by category"
-                value={category}
-                onChange={(event) => setCategory(event.target.value)}
-              >
-                <option value="">All categories</option>
-                {categories.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {sizes.length > 0 && (
-              <select
-                className="field__input filters__select"
-                aria-label="Filter by size"
-                value={size}
-                onChange={(event) => setSize(event.target.value)}
-              >
-                <option value="">All sizes</option>
-                {sizes.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            <select
-              className="field__input filters__select"
-              aria-label="Sort order"
-              value={sort}
-              onChange={(event) => setSort(event.target.value as SortOrder)}
-            >
-              {(Object.keys(SORT_LABELS) as SortOrder[]).map((value) => (
-                <option key={value} value={value}>
-                  {SORT_LABELS[value]}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+      {justSold !== null && (
+        <p className="notice notice--success" role="status">
+          {justSold} item{justSold === 1 ? '' : 's'} marked as sold.{' '}
+          <Link to="/sold" className="linkbutton">
+            View sold items
+          </Link>
+        </p>
       )}
 
       {items.isPending && (
@@ -165,32 +230,185 @@ export function InventoryPage() {
         </div>
       )}
 
-      {hasItems && visible.length === 0 && (
-        <div className="empty">
-          <h2 className="empty__title">Nothing matches</h2>
-          <p className="empty__text">
-            No items match those filters. Try fewer words, or clear them.
-          </p>
-          <button type="button" className="button empty__action" onClick={clearFilters}>
-            Clear filters
-          </button>
-        </div>
-      )}
+      {confirming ? (
+        <>
+          <div className="bulk-head">
+            <label className="field">
+              <span className="field__label">Sold on</span>
+              <input
+                className="field__input"
+                type="date"
+                value={saleDate}
+                onChange={(event) => setSaleDate(event.target.value)}
+              />
+            </label>
+          </div>
 
-      {visible.length > 0 && (
-        <div className="grid">
-          {visible.map((item) => {
-            const path = primaryImagePath(item, 'thumb')
-            const thumbnailUrl = path ? imageUrls.get(path) : undefined
+          <ul className="pick-list">
+            {pickedItems.map((item) => {
+              const path = primaryImagePath(item, 'thumb')
+              const thumbnailUrl = path ? imageUrls.get(path) : undefined
 
-            return (
-              <Link
-                key={item.id}
-                to="/items/$itemId"
-                params={{ itemId: item.id }}
-                className="card"
+              return (
+                <li key={item.id} className="pick">
+                  {thumbnailUrl ? (
+                    <img
+                      className="pick__thumb"
+                      src={thumbnailUrl}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    <span
+                      className="pick__thumb pick__thumb--pending"
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  <span className="pick__body">
+                    <span className="pick__title">{item.title}</span>
+                    <span className="pick__meta">
+                      {item.size ?? item.category ?? '—'}
+                      {item.asking_price === null
+                        ? ''
+                        : ` · asking ${formatMoney(item.asking_price)}`}
+                    </span>
+                  </span>
+
+                  <label className="pick__price">
+                    <span className="field__label">Sold for</span>
+                    <input
+                      className="field__input"
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="0,00"
+                      value={priceOf(item, prices)}
+                      onChange={(event) =>
+                        setPrices((current) => ({
+                          ...current,
+                          [item.id]: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                </li>
+              )
+            })}
+          </ul>
+
+          {error && (
+            <p className="notice notice--error" role="alert">
+              {error}
+            </p>
+          )}
+
+          {sell.isError && !error && (
+            <p className="notice notice--error" role="alert">
+              Could not record the sales: {sell.error?.message ?? 'unknown error'}
+            </p>
+          )}
+
+          <div className="bulk-bar">
+            <span className="bulk-bar__count">
+              {pickedItems.length} item{pickedItems.length === 1 ? '' : 's'}
+            </span>
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() => void handleConfirm()}
+              disabled={sell.isPending || missingPrice}
+            >
+              {sell.isPending ? 'Saving…' : 'Mark as sold'}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          {hasItems && (
+            <div className="filters">
+              <input
+                className="field__input filters__search"
+                type="search"
+                placeholder="Search"
+                aria-label="Search your inventory"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+
+              <div className="filters__row">
+                {categories.length > 0 && (
+                  <select
+                    className="field__input filters__select"
+                    aria-label="Filter by category"
+                    value={category}
+                    onChange={(event) => setCategory(event.target.value)}
+                  >
+                    <option value="">All categories</option>
+                    {categories.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {sizes.length > 0 && (
+                  <select
+                    className="field__input filters__select"
+                    aria-label="Filter by size"
+                    value={size}
+                    onChange={(event) => setSize(event.target.value)}
+                  >
+                    <option value="">All sizes</option>
+                    {sizes.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <select
+                  className="field__input filters__select"
+                  aria-label="Sort order"
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value as SortOrder)}
+                >
+                  {(Object.keys(SORT_LABELS) as SortOrder[]).map((value) => (
+                    <option key={value} value={value}>
+                      {SORT_LABELS[value]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {hasItems && visible.length === 0 && (
+            <div className="empty">
+              <h2 className="empty__title">Nothing matches</h2>
+              <p className="empty__text">
+                No items match those filters. Try fewer words, or clear them.
+              </p>
+              <button
+                type="button"
+                className="button empty__action"
+                onClick={clearFilters}
               >
-                {thumbnailUrl ? (
+                Clear filters
+              </button>
+            </div>
+          )}
+
+          {visible.length > 0 && (
+            <div className="grid">
+              {visible.map((item) => {
+                const path = primaryImagePath(item, 'thumb')
+                const thumbnailUrl = path ? imageUrls.get(path) : undefined
+                const isPicked = picked.has(item.id)
+
+                const photo = thumbnailUrl ? (
                   <img
                     className="card__photo card__photo--image"
                     src={thumbnailUrl}
@@ -200,34 +418,114 @@ export function InventoryPage() {
                   />
                 ) : (
                   <div className="card__photo card__photo--pending" aria-hidden="true" />
-                )}
+                )
 
-                <div className="card__body">
-                  <p className="card__title">{item.title}</p>
-                  <p className="card__meta">
-                    <span className="card__size">{item.size ?? item.category ?? '—'}</span>
-                    <span className="card__price">
-                      {formatMoney(item.asking_price) ?? '—'}
+                const body = (
+                  <div className="card__body">
+                    <p className="card__title">{item.title}</p>
+                    <p className="card__meta">
+                      <span className="card__size">
+                        {item.size ?? item.category ?? '—'}
+                      </span>
+                      <span className="card__price">
+                        {formatMoney(item.asking_price) ?? '—'}
+                      </span>
+                    </p>
+                  </div>
+                )
+
+                if (mode === 'browse') {
+                  return (
+                    <Link
+                      key={item.id}
+                      to="/items/$itemId"
+                      params={{ itemId: item.id }}
+                      className="card"
+                    >
+                      {photo}
+                      {body}
+                    </Link>
+                  )
+                }
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={isPicked ? 'card card--pick card--on' : 'card card--pick'}
+                    aria-pressed={isPicked}
+                    aria-label={`${isPicked ? 'Deselect' : 'Select'} ${item.title}`}
+                    onClick={() => toggle(item.id)}
+                  >
+                    {photo}
+                    {body}
+                    <span className="card__check" aria-hidden="true">
+                      {isPicked ? '✓' : ''}
                     </span>
-                  </p>
-                </div>
-              </Link>
-            )
-          })}
-        </div>
-      )}
+                  </button>
+                )
+              })}
+            </div>
+          )}
 
-      {visible.length > 0 && hiddenByFilters > 0 && (
-        <p className="filters__note">
-          {hiddenByFilters} item{hiddenByFilters === 1 ? '' : 's'} hidden by your
-          filters.{' '}
-          <button type="button" className="linkbutton" onClick={clearFilters}>
-            Show all
-          </button>
-        </p>
+          {visible.length > 0 && hiddenByFilters > 0 && (
+            <p className="filters__note">
+              {hiddenByFilters} item{hiddenByFilters === 1 ? '' : 's'} hidden by your
+              filters.{' '}
+              <button type="button" className="linkbutton" onClick={clearFilters}>
+                Show all
+              </button>
+            </p>
+          )}
+
+          {mode === 'pick' && (
+            <div className="bulk-bar">
+              <span className="bulk-bar__count">
+                {picked.size === 0 ? 'Nothing selected' : `${picked.size} selected`}
+              </span>
+
+              <div className="bulk-bar__actions">
+                <button
+                  type="button"
+                  className="button"
+                  onClick={pickAllVisible}
+                  disabled={visible.length === 0}
+                >
+                  Select all shown
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => setPicked(new Set())}
+                  disabled={picked.size === 0}
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  className="button button--primary"
+                  onClick={() => {
+                    setError(null)
+                    setMode('confirm')
+                  }}
+                  disabled={picked.size === 0}
+                >
+                  Continue
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </section>
   )
+}
+
+/** The price typed for an item, or its asking price as the starting point. */
+function priceOf(item: Item, prices: Record<string, string>): string {
+  const typed = prices[item.id]
+  if (typed !== undefined) return typed
+  return item.asking_price === null ? '' : String(item.asking_price).replace('.', ',')
 }
 
 /**

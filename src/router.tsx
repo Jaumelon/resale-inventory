@@ -5,7 +5,6 @@ import { AddItemPage } from './features/inventory/AddItemPage'
 import { EditItemPage } from './features/inventory/EditItemPage'
 import { InventoryPage } from './features/inventory/InventoryPage'
 import { ItemDetailPage } from './features/inventory/ItemDetailPage'
-import { BulkSellPage } from './features/sales/BulkSellPage'
 import { SoldPage } from './features/sales/SoldPage'
 import { StatsPage } from './features/stats/StatsPage'
 
@@ -51,12 +50,6 @@ const soldRoute = createRoute({
   component: SoldPage,
 })
 
-const bulkSellRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/sell',
-  component: BulkSellPage,
-})
-
 const statsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/stats',
@@ -69,7 +62,6 @@ const routeTree = rootRoute.addChildren([
   editItemRoute,
   addItemRoute,
   soldRoute,
-  bulkSellRoute,
   statsRoute,
 ])
 
