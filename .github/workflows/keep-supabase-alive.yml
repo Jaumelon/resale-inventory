@@ -1,18 +1,29 @@
 name: Keep Supabase awake
 
-# Supabase pauses free-tier projects after roughly 7 days with no activity.
-# Pausing is free to undo and no data is lost, but the first request after a
-# pause can hang for up to a minute while the project boots. This job pings
-# the project once a day so that never happens.
+# Supabase pauses free-tier projects that see no activity for 7 days, and emails
+# a warning first. Pausing is free to undo and no data is lost, but it is a
+# nuisance, so this job pokes the project twice a day.
 #
-# The URL below is public information. The key is NOT - it lives in a
-# repository secret, because Actions logs are readable by anyone with repo access.
+# It QUERIES THE DATABASE rather than calling the auth service's /health
+# endpoint. That endpoint replies with a hardcoded version string
+# ({"version":"v2.x","name":"GoTrue",...}) and never reaches Postgres. The
+# original version of this workflow pinged it daily - and in October 2026 a
+# "your project is scheduled to be paused" warning still arrived, so whatever
+# Supabase measures, that ping did not register as activity.
+#
+# The URL below is public information. The key lives in a repository secret so
+# it is not sitting in plain text in the repo. (Note it is also shipped inside
+# the app's JavaScript bundle, which anyone loading the site can read - it is a
+# publishable key, meant to be public, and useless without a login because every
+# table has Row-Level Security enabled.)
 
 on:
   schedule:
-    # 06:17 UTC daily. Deliberately not on the hour: GitHub's scheduler is
-    # busiest then and queued jobs can be delayed by many minutes.
+    # Twice a day, so that one delayed or dropped run cannot cost the project.
+    # Deliberately not on the hour: GitHub's scheduler is busiest then and
+    # queued jobs can be delayed by many minutes.
     - cron: '17 6 * * *'
+    - cron: '17 18 * * *'
   # Lets you run it by hand from the Actions tab to test it.
   workflow_dispatch:
 
@@ -20,25 +31,30 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Supabase health endpoint
+      - name: Query the database
         env:
           SUPABASE_URL: https://mgmvtohwceuyigtgtacp.supabase.co
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           if [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "::error::The SUPABASE_ANON_KEY secret is not set. Add it under Settings -> Secrets and variables -> Actions -> New repository secret."
+            echo "::error::The SUPABASE_ANON_KEY secret is not set, so this job has been sending nothing at all. Add it under Settings -> Secrets and variables -> Actions -> New repository secret."
             exit 1
           fi
 
+          # A query against a real table, through PostgREST into Postgres. RLS
+          # hides every row from the anon key, so the response body is [] - but
+          # the request genuinely reaches the database, which is the activity
+          # we want recorded.
           status=$(curl -s -o /dev/null -w "%{http_code}" \
+            --retry 3 --retry-delay 5 --retry-connrefused \
             -H "apikey: $SUPABASE_ANON_KEY" \
-            "$SUPABASE_URL/auth/v1/health")
+            "$SUPABASE_URL/rest/v1/items?select=id&limit=1")
 
-          echo "Supabase responded with HTTP $status"
+          echo "Database responded with HTTP $status"
 
           if [ "$status" != "200" ]; then
             echo "::error::Expected HTTP 200 but got $status. The project may be paused, or the key may be wrong."
             exit 1
           fi
 
-          echo "Supabase is awake."
+          echo "Supabase is awake, and the database was queried."
